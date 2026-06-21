@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Talaan — Attendance &amp; Payroll Ledger</title>
+
+<!-- PWA: installable on Windows (Edge/Chrome) and iOS (Safari Share → Add to Home Screen) -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1B4332">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Talaan">
+<meta name="mobile-web-app-capable" content="yes">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Serif:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink-deep:#1B4332;
+    --ink-darker:#0F2A20;
+    --paper:#EFE7D3;
+    --paper-light:#FAF6EA;
+    --paper-line:#DCD0AE;
+    --brass:#AD8A4E;
+    --brass-light:#C9A86A;
+    --stamp-red:#9C3B3B;
+    --slate-blue:#3B5B73;
+    --mauve:#7A6C8E;
+    --sage:#4F7858;
+    --text:#2B2620;
+    --text-muted:#766B58;
+    --shadow:rgba(20,40,30,0.18);
+    --radius:12px;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0;
+    font-family:'IBM Plex Sans',sans-serif;
+    color:var(--text);
+    background:
+      repeating-linear-gradient(var(--paper) 0px, var(--paper) 27px, var(--paper-line) 28px),
+      var(--paper);
+    background-attachment:local;
+    min-height:100vh;
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.001ms !important; transition-duration:0.001ms !important;}
+  }
+  .shell{max-width:1020px;margin:0 auto;padding:22px 18px 70px;}
+
+  /* ---------- Header ---------- */
+  .ledger-header{
+    position:relative;
+    background:linear-gradient(155deg,var(--ink-deep),var(--ink-darker));
+    border-radius:var(--radius) var(--radius) 0 0;
+    padding:26px 26px 20px 34px;
+    color:var(--paper-light);
+    box-shadow:0 10px 26px var(--shadow);
+    overflow:hidden;
+    animation:fadeDown .5s ease both;
+  }
+  @keyframes fadeDown{from{opacity:0;transform:translateY(-10px);}to{opacity:1;transform:translateY(0);}}
+  .ledger-header::before{
+    content:"";
+    position:absolute;left:0;top:0;bottom:0;width:14px;
+    background-image:repeating-linear-gradient(180deg, var(--brass) 0 2px, transparent 2px 11px);
+    opacity:.55;
+  }
+  .header-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;}
+  .brand{display:flex;flex-direction:column;gap:2px;}
+  .brand .mark{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--brass-light);}
+  .brand h1{font-family:'IBM Plex Serif',serif;font-weight:700;font-size:30px;margin:0;letter-spacing:.01em;}
+  .brand .sub{font-size:13px;color:#CFE3D6;opacity:.85;margin-top:2px;}
+  .company-line{
+    margin-top:14px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;
+    border-top:1px dashed rgba(250,246,234,.3); padding-top:12px;
+  }
+  .company-line label{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:#CFE3D6;opacity:.8;}
+  .company-line input{
+    background:transparent;border:none;border-bottom:1px solid rgba(250,246,234,.45);
+    color:var(--paper-light);font-family:'IBM Plex Serif',serif;font-size:17px;font-weight:600;
+    padding:2px 4px;min-width:180px;flex:1;
+  }
+  .company-line input:focus{outline:none;border-bottom-color:var(--brass-light);}
+  .icon-btn{
+    background:rgba(250,246,234,.1);border:1px solid rgba(250,246,234,.3);color:var(--paper-light);
+    border-radius:8px;padding:7px 11px;font-size:13px;cursor:pointer;font-family:'IBM Plex Sans',sans-serif;
+    display:flex;align-items:center;gap:6px;transition:background .15s;
+  }
+  .icon-btn:hover{background:rgba(250,246,234,.2);}
+
+  /* ---------- Tabs ---------- */
+  nav.tabs{display:flex;gap:4px;padding:0 0 0 18px;margin-top:-1px;position:relative;z-index:1;}
+  .tab-btn{
+    font-family:'IBM Plex Sans',sans-serif;font-weight:600;font-size:13.5px;
+    background:var(--paper-line);color:var(--text-muted);border:none;
+    padding:10px 18px 9px;border-radius:9px 9px 0 0;cursor:pointer;
+    box-shadow:0 -1px 0 rgba(0,0,0,.04) inset;
+  }
+  .tab-btn.active{background:var(--paper-light);color:var(--ink-deep);box-shadow:0 -3px 0 var(--brass) inset;}
+  .tab-btn:not(.active):hover{background:#E5D9B8;}
+
+  main.panel{
+    background:var(--paper-light);
+    border-radius:0 var(--radius) var(--radius) var(--radius);
+    padding:26px;
+    box-shadow:0 8px 24px var(--shadow);
+    min-height:380px;
+    animation:fadeUp .4s ease both;
+  }
+  @keyframes fadeUp{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+
+  h2.section-title{
+    font-family:'IBM Plex Serif',serif;font-size:20px;margin:0 0 4px;color:var(--ink-deep);
+  }
+  p.section-hint{color:var(--text-muted);font-size:13px;margin:0 0 18px;}
+
+  /* ---------- Ledger line rows ---------- */
+  .ledger-row{
+    display:flex;justify-content:space-between;align-items:baseline;
+    padding:10px 2px;border-bottom:1px dotted var(--paper-line);
+    font-size:14.5px;
+  }
+  .ledger-row .label{color:var(--text);}
+  .ledger-row .value{font-family:'IBM Plex Mono',monospace;font-weight:600;color:var(--ink-deep);}
+  .ledger-row.total{border-bottom:3px double var(--ink-deep);font-weight:700;}
+  .ledger-row.total .value{font-size:16px;}
+  .ledger-row .value.deduct{color:var(--stamp-red);}
+  .ledger-row .value.addl{color:var(--sage);}
+
+  .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:22px;}
+  .stat-card{
+    background:var(--paper);border:1px solid var(--paper-line);border-radius:10px;padding:14px 16px;
+  }
+  .stat-card .num{font-family:'IBM Plex Mono',monospace;font-size:21px;font-weight:700;color:var(--ink-deep);}
+  .stat-card .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-muted);margin-top:3px;}
+
+  .bar-chart{margin-top:6px;}
+  .bar-row{display:flex;align-items:center;gap:10px;margin-bottom:9px;}
+  .bar-row .bname{width:84px;font-size:12.5px;color:var(--text-muted);flex-shrink:0;}
+  .bar-track{flex:1;background:var(--paper);border-radius:6px;height:16px;overflow:hidden;border:1px solid var(--paper-line);}
+  .bar-fill{height:100%;border-radius:6px 0 0 6px;transition:width .5s ease;}
+  .bar-row .bcount{width:30px;text-align:right;font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--text);}
+
+  /* ---------- Buttons ---------- */
+  .btn{
+    font-family:'IBM Plex Sans',sans-serif;font-weight:600;font-size:13.5px;border:none;border-radius:8px;
+    padding:10px 16px;cursor:pointer;transition:filter .15s, transform .1s;
+  }
+  .btn:active{transform:scale(.98);}
+  .btn-primary{background:var(--ink-deep);color:var(--paper-light);}
+  .btn-primary:hover{filter:brightness(1.12);}
+  .btn-ghost{background:transparent;color:var(--ink-deep);border:1px solid var(--paper-line);}
+  .btn-ghost:hover{background:var(--paper);}
+  .btn-danger{background:transparent;color:var(--stamp-red);border:1px solid #E2B8B8;}
+  .btn-danger:hover{background:#FBEEEE;}
+  .btn-sm{padding:6px 11px;font-size:12.5px;border-radius:6px;}
+
+  /* ---------- Forms ---------- */
+  .card{background:var(--paper);border:1px solid var(--paper-line);border-radius:10px;padding:18px;margin-bottom:20px;}
+  .field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;}
+  .field label{display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--text-muted);margin-bottom:5px;}
+  .field input, .field select, .field textarea{
+    width:100%;font-family:'IBM Plex Mono',monospace;font-size:14px;padding:9px 10px;
+    border:1px solid var(--paper-line);border-radius:7px;background:var(--paper-light);color:var(--text);
+  }
+  .field input:focus, .field select:focus, .field textarea:focus{outline:none;border-color:var(--brass);}
+  .field textarea{resize:vertical;font-family:'IBM Plex Sans',sans-serif;line-height:1.4;}
+  .field-hint{font-size:11px;color:var(--text-muted);margin-top:5px;line-height:1.4;}
+  .form-actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;}
+
+  /* ---------- Tables ---------- */
+  table.ledger-table{width:100%;border-collapse:collapse;font-size:13.5px;}
+  table.ledger-table th{
+    text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--text-muted);
+    padding:8px 8px;border-bottom:2px solid var(--ink-deep);font-weight:600;
+  }
+  table.ledger-table td{padding:11px 8px;border-bottom:1px solid var(--paper-line);vertical-align:middle;}
+  table.ledger-table tr:last-child td{border-bottom:none;}
+  table.ledger-table td.num, table.ledger-table th.num{font-family:'IBM Plex Mono',monospace;text-align:right;}
+  table.ledger-table tr.inactive td{opacity:.45;}
+  .pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:600;}
+  .pill.active{background:#E1EEE3;color:var(--sage);}
+  .pill.inactive{background:#EFE7E7;color:var(--stamp-red);}
+  .row-actions{display:flex;gap:6px;flex-wrap:wrap;}
+  .link-btn{background:none;border:none;color:var(--slate-blue);font-size:12.5px;cursor:pointer;font-weight:600;padding:0;}
+  .link-btn.danger{color:var(--stamp-red);}
+
+  /* ---------- Empty state ---------- */
+  .empty-state{text-align:center;padding:50px 20px;color:var(--text-muted);}
+  .empty-state .glyph{font-size:34px;margin-bottom:10px;}
+  .empty-state h3{font-family:'IBM Plex Serif',serif;color:var(--ink-deep);margin:0 0 6px;}
+
+  /* ---------- Attendance ---------- */
+  .month-nav{display:flex;align-items:center;gap:12px;margin-bottom:18px;}
+  .month-nav .mlabel{font-family:'IBM Plex Serif',serif;font-size:16px;color:var(--ink-deep);min-width:170px;text-align:center;}
+  .emp-picker{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;}
+  .emp-chip{
+    border:1px solid var(--paper-line);background:var(--paper);border-radius:99px;padding:7px 14px;
+    font-size:12.5px;cursor:pointer;font-weight:600;color:var(--text);
+  }
+  .emp-chip.active{background:var(--ink-deep);color:var(--paper-light);border-color:var(--ink-deep);}
+
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:16px;font-size:12px;color:var(--text-muted);}
+  .legend span{display:inline-flex;align-items:center;gap:5px;}
+  .legend i{width:11px;height:11px;border-radius:3px;display:inline-block;}
+
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;}
+  .cal-dow{text-align:center;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);padding-bottom:4px;}
+  .cal-cell{
+    aspect-ratio:1/1;border-radius:7px;border:1px solid var(--paper-line);background:var(--paper-light);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;
+    font-family:'IBM Plex Mono',monospace;position:relative;transition:transform .08s;
+    min-height:48px;
+  }
+  .cal-cell:hover{transform:translateY(-1px);box-shadow:0 3px 8px var(--shadow);}
+  .cal-cell.blank{visibility:hidden;cursor:default;}
+  .cal-cell .dnum{font-size:12px;color:var(--text-muted);}
+  .cal-cell .code{font-size:11px;font-weight:700;margin-top:1px;line-height:1;}
+  .cal-cell .ot-badge{font-size:8.5px;font-weight:700;color:var(--brass);margin-top:1px;line-height:1;}
+  .cal-cell .late-badge{font-size:8.5px;font-weight:700;color:var(--stamp-red);margin-top:1px;line-height:1;}
+  .cal-cell .note-dot{position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--slate-blue);}
+  .cal-cell.rest{background:repeating-linear-gradient(135deg, var(--paper) 0 5px, var(--paper-line) 5px 9px);}
+  .cal-cell.st-late{background:#F3E6CC;border-color:var(--brass);}
+  .cal-cell.st-half{background:#E6EFE6;border-color:var(--sage);}
+  .cal-cell.st-leavePaid{background:#E1EAEF;border-color:var(--slate-blue);}
+  .cal-cell.st-leaveUnpaid{background:#EAE5EF;border-color:var(--mauve);}
+  .cal-cell.st-absent{background:#F3DEDE;border-color:var(--stamp-red);}
+  .cal-cell.st-holiday{background:#DCEADD;border-color:var(--ink-deep);}
+  .cal-cell.st-present.weekend{background:#FBF1D9;border-color:var(--brass-light);}
+
+  /* ---------- Status chip picker (day editor) ---------- */
+  .status-chip-row{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px;}
+  .status-chip{
+    border:1px solid var(--paper-line);background:var(--paper);border-radius:99px;padding:7px 13px;
+    font-size:12.5px;cursor:pointer;font-weight:600;color:var(--text);
+  }
+  .status-chip.active{background:var(--ink-deep);color:var(--paper-light);border-color:var(--ink-deep);}
+
+  /* ---------- Payroll table extras ---------- */
+  .net-figure{font-family:'IBM Plex Mono',monospace;font-weight:700;color:var(--ink-deep);}
+  .sub-line{font-size:11px;color:var(--text-muted);}
+
+  /* ---------- Modal ---------- */
+  .modal-backdrop{
+    position:fixed;inset:0;background:rgba(15,30,22,.55);display:flex;align-items:center;justify-content:center;
+    padding:18px;z-index:50;animation:fadeIn .2s ease both;
+  }
+  @keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+  .modal-box{
+    background:var(--paper-light);border-radius:14px;max-width:480px;width:100%;max-height:88vh;overflow:auto;
+    padding:24px;box-shadow:0 18px 50px rgba(0,0,0,.35);position:relative;
+    animation:popIn .25s cubic-bezier(.2,.9,.3,1.2) both;
+  }
+  @keyframes popIn{from{opacity:0;transform:scale(.94) translateY(6px);}to{opacity:1;transform:scale(1) translateY(0);}}
+  .modal-close{position:absolute;top:14px;right:16px;background:none;border:none;font-size:20px;color:var(--text-muted);cursor:pointer;}
+
+  /* ---------- Payslip stub ---------- */
+  .stub{
+    position:relative;background:var(--paper-light);
+    border:1px solid var(--paper-line);border-radius:8px;padding:22px 22px 26px;
+    background-image:radial-gradient(circle, var(--paper) 4px, transparent 4.5px);
+    background-position:left center;background-repeat:repeat-y;background-size:14px 22px;
+    padding-left:30px;
+  }
+  .stub-head{text-align:center;margin-bottom:14px;border-bottom:1px dashed var(--paper-line);padding-bottom:12px;}
+  .stub-head .co{font-family:'IBM Plex Serif',serif;font-weight:700;font-size:17px;color:var(--ink-deep);}
+  .stub-head .per{font-size:12px;color:var(--text-muted);margin-top:2px;}
+  .stub-name{font-weight:700;font-size:15px;margin-bottom:2px;}
+  .stub-role{font-size:12.5px;color:var(--text-muted);margin-bottom:14px;}
+  .stub-section-title{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-muted);margin:14px 0 6px;}
+  .stamp{
+    position:absolute;right:18px;bottom:18px;border:3px solid var(--stamp-red);color:var(--stamp-red);
+    border-radius:10px;padding:8px 12px;transform:rotate(-9deg);font-family:'IBM Plex Mono',monospace;
+    font-weight:700;font-size:12px;text-align:center;opacity:.82;letter-spacing:.05em;
+    background:rgba(156,59,59,0.04);
+  }
+  .stub-footnote{font-size:10.5px;color:var(--text-muted);margin-top:16px;line-height:1.5;border-top:1px dashed var(--paper-line);padding-top:10px;}
+
+  /* ---------- Toast ---------- */
+  .toast{
+    position:fixed;bottom:22px;left:50%;transform:translateX(-50%);
+    background:var(--ink-deep);color:var(--paper-light);padding:10px 18px;border-radius:99px;
+    font-size:13px;font-weight:600;box-shadow:0 8px 20px rgba(0,0,0,.25);z-index:80;
+    animation:toastIn .25s ease both;
+  }
+  @keyframes toastIn{from{opacity:0;transform:translate(-50%,8px);}to{opacity:1;transform:translate(-50%,0);}}
+
+  .loading-screen{
+    min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+    color:var(--ink-deep);font-family:'IBM Plex Serif',serif;
+  }
+  .loading-screen .spin{
+    width:30px;height:30px;border-radius:50%;border:3px solid var(--paper-line);border-top-color:var(--ink-deep);
+    animation:spin 0.8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  .disclaimer{
+    font-size:11.5px;color:var(--text-muted);background:var(--paper);border:1px solid var(--paper-line);
+    border-radius:8px;padding:10px 12px;margin-top:18px;line-height:1.5;
+  }
+
+  @media print{
+    body *{visibility:hidden;}
+    #printArea, #printArea *{visibility:visible;}
+    #printArea{position:absolute;left:0;top:0;width:100%;}
+    .modal-backdrop{position:absolute;background:none;}
+  }
+
+  @media (max-width:520px){
+    .brand h1{font-size:24px;}
+    main.panel{padding:18px;}
+    .cal-cell{min-height:40px;}
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+/* ===================== STATE ===================== */
+const STORAGE_KEYS = { employees:'employees', attendance:'attendance', settings:'settings' };
+
+let state = {
+  loading:true,
+  employees:[],
+  attendance:{},               // empId -> dateStr(YYYY-MM-DD) -> {status?, ot?}
+  settings:{ companyName:'My Business', workSaturday:false, paySchedule:'monthly' },
+  tab:'dashboard',
+  attMonth: currentYYYYMM(),   // calendar month shown in Attendance tab
+  periodStart: null,           // ISO date string: start of payroll period shown in Dashboard/Payroll
+  attEmployeeId:null,
+  empDraftOpen:false,
+  empDraft:null,
+  editingId:null,
+  payslipFor:null,
+  settingsOpen:false,
+  dayEditor:null,              // {empId, dateStr, weekend}
+  dayDraft:null,                // {status, ot, lateMinutes, note}
+  deferredPrompt:null,
+  iosHintOpen:false,
+  toastMsg:null,
+  toastTimer:null,
+};
+
+/* ===================== DATE HELPERS ===================== */
+function pad2(n){ return String(n).padStart(2,'0'); }
+function currentYYYYMM(){ const d=new Date(); return d.getFullYear()+'-'+pad2(d.getMonth()+1); }
+function ymParts(ym){ const [y,m]=ym.split('-').map(Number); return {y,m}; }
+function daysInMonth(y,m){ return new Date(y,m,0).getDate(); }
+function monthLabel(ym){ const {y,m}=ymParts(ym); return new Date(y,m-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'}); }
+function isoDate(d){ return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()); }
+function parseISO(s){ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
+function startOfWeekMonday(d){ const x=new Date(d); const day=x.getDay(); const diff=(day===0?-6:1-day); x.setDate(x.getDate()+diff); x.setHours(0,0,0,0); return x; }
+function isWeekendDayDate(d){ const dow=d.getDay(); return dow===0 || (dow===6 && !state.settings.workSaturday); }
+
+function peso(n){
+  if(isNaN(n)) n=0;
+  const fixed = (Math.round(n*100)/100).toFixed(2);
+  const parts = fixed.split('.');
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return '₱' + parts.join('.');
+}
+function round2(n){ return Math.round(n*100)/100; }
+function uid(prefix){ return prefix+'_'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function escapeHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function showToast(msg){
+  state.toastMsg = msg;
+  render();
+  clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(()=>{ state.toastMsg=null; render(); }, 2200);
+}
+
+/* ===================== STORAGE ===================== */
+/* window.storage only exists inside the Claude.ai preview. Once installed/hosted as a
+   standalone app it won't be present, so we fall back to localStorage in that case. */
+const hasClaudeStorage = (typeof window !== 'undefined') && !!window.storage && typeof window.storage.get==='function';
+async function storageGet(key){
+  if(hasClaudeStorage) return window.storage.get(key, false);
+  const raw = localStorage.getItem('talaan:'+key);
+  if(raw==null) throw new Error('not found');
+  return { key, value: raw, shared:false };
+}
+async function storageSet(key, value){
+  if(hasClaudeStorage) return window.storage.set(key, value, false);
+  localStorage.setItem('talaan:'+key, value);
+  return { key, value, shared:false };
+}
+
+async function loadAll(){
+  try{
+    const [emp, att, set] = await Promise.allSettled([
+      storageGet(STORAGE_KEYS.employees),
+      storageGet(STORAGE_KEYS.attendance),
+      storageGet(STORAGE_KEYS.settings),
+    ]);
+    if(emp.status==='fulfilled' && emp.value) state.employees = JSON.parse(emp.value.value);
+    if(att.status==='fulfilled' && att.value) state.attendance = JSON.parse(att.value.value);
+    if(set.status==='fulfilled' && set.value) state.settings = Object.assign(state.settings, JSON.parse(set.value.value));
+  }catch(e){ console.error('Load error', e); }
+  state.periodStart = initPeriodStart();
+  state.loading = false;
+  render();
+}
+async function persist(key, value){
+  try{
+    const ok = await storageSet(key, JSON.stringify(value));
+    if(!ok) showToast("Couldn't record that — try again");
+  }catch(e){ console.error('Save error', e); showToast("Couldn't record that — try again"); }
+}
+function saveEmployees(){ persist(STORAGE_KEYS.employees, state.employees); }
+function saveAttendance(){ persist(STORAGE_KEYS.attendance, state.attendance); }
+function saveSettings(){ persist(STORAGE_KEYS.settings, state.settings); }
+
+/* ===================== PAY PERIOD LOGIC ===================== */
+function periodsPerMonthFor(schedule){ return schedule==='monthly'?1 : schedule==='biweekly'?2 : 4; }
+
+function initPeriodStart(){
+  const today = new Date();
+  if(state.settings.paySchedule==='monthly'){
+    return isoDate(new Date(today.getFullYear(), today.getMonth(), 1));
+  }
+  return isoDate(startOfWeekMonday(today));
+}
+function periodRange(){
+  const schedule = state.settings.paySchedule;
+  const start = parseISO(state.periodStart);
+  let end;
+  if(schedule==='monthly'){ end = new Date(start.getFullYear(), start.getMonth()+1, 0); }
+  else if(schedule==='weekly'){ end = new Date(start); end.setDate(start.getDate()+6); }
+  else { end = new Date(start); end.setDate(start.getDate()+13); }
+  return { start, end };
+}
+function periodLabel(){
+  const { start, end } = periodRange();
+  if(state.settings.paySchedule==='monthly') return start.toLocaleDateString('en-US',{month:'long',year:'numeric'});
+  const opt = {month:'short', day:'numeric'};
+  const startStr = start.toLocaleDateString('en-US', opt);
+  const endStr = end.toLocaleDateString('en-US', opt);
+  return `${startStr} – ${endStr}, ${end.getFullYear()}`;
+}
+function changePeriod(direction){
+  const schedule = state.settings.paySchedule;
+  let start = parseISO(state.periodStart);
+  if(schedule==='monthly'){ start = new Date(start.getFullYear(), start.getMonth()+direction, 1); }
+  else if(schedule==='weekly'){ start.setDate(start.getDate()+7*direction); }
+  else { start.setDate(start.getDate()+14*direction); }
+  state.periodStart = isoDate(start);
+  render();
+}
+function changeAttMonth(delta){
+  const {y,m} = ymParts(state.attMonth);
+  const d = new Date(y, m-1+delta, 1);
+  state.attMonth = d.getFullYear()+'-'+pad2(d.getMonth()+1);
+  render();
+}
+
+/* ===================== ATTENDANCE STATUS META ===================== */
+const STATUS_META = {
+  present:{label:'Present', code:''},
+  late:{label:'Late', code:'L'},
+  half:{label:'Half day', code:'½'},
+  leavePaid:{label:'Paid leave', code:'LV'},
+  leaveUnpaid:{label:'Unpaid leave', code:'UL'},
+  absent:{label:'Absent', code:'A'},
+  holiday:{label:'Holiday', code:'H'},
+  rest:{label:'Rest day', code:''},
+};
+const WEEKDAY_STATUSES = ['present','late','half','leavePaid','leaveUnpaid','absent','holiday'];
+const WEEKEND_STATUSES = ['rest','present','half','holiday'];
+
+function dayRecord(empId, dateStr){ return state.attendance[empId]?.[dateStr] || {}; }
+
+/* ===================== PAYROLL MATH (PH statutory, 2026 rates) ===================== */
+function sssMSC(salary){
+  let msc = Math.floor((salary+250)/500)*500;
+  return Math.max(5000, Math.min(35000, msc));
+}
+function sssEmployeeShare(salary){ return round2(sssMSC(salary)*0.05); }
+function philhealthEmployeeShare(salary){
+  const base = Math.max(10000, Math.min(100000, salary));
+  return round2(base*0.025);
+}
+function pagibigEmployeeShare(salary){
+  const base = Math.min(salary, 10000);
+  const rate = salary<=1500 ? 0.01 : 0.02;
+  return round2(Math.min(base*rate, 200));
+}
+const TAX_BRACKETS = [
+  {floor:0, base:0, rate:0},
+  {floor:20833, base:0, rate:0.15},
+  {floor:33333, base:1875, rate:0.20},
+  {floor:66667, base:8541.80, rate:0.25},
+  {floor:166667, base:33541.80, rate:0.30},
+  {floor:666667, base:183541.80, rate:0.35},
+];
+function withholdingTax(monthlyTaxableIncome){
+  if(monthlyTaxableIncome<=0) return 0;
+  let b = TAX_BRACKETS[0];
+  for(const x of TAX_BRACKETS){ if(monthlyTaxableIncome>=x.floor) b=x; }
+  return round2(b.base + b.rate*(monthlyTaxableIncome-b.floor));
+}
+
+/* emp.dailyRate based pay, computed over an arbitrary [start,end] date range (the pay period) */
+function computePayrollForPeriod(emp, start, end){
+  const schedule = state.settings.paySchedule;
+  const periodsPerMonth = periodsPerMonthFor(schedule);
+
+  let effectiveDays=0, otHours=0, lateMinutes=0;
+  const counts = { late:0, half:0, leavePaid:0, leaveUnpaid:0, absent:0, holiday:0 };
+  const cursor = new Date(start);
+  while(cursor <= end){
+    const dateStr = isoDate(cursor);
+    const weekend = isWeekendDayDate(cursor);
+    const rec = dayRecord(emp.id, dateStr);
+    const status = rec.status || (weekend ? 'rest' : 'present');
+    otHours += (rec.ot || 0);
+
+    if(status==='holiday'){ effectiveDays+=1; counts.holiday++; }
+    else if(weekend){
+      if(status==='present') effectiveDays+=1;
+      else if(status==='half') effectiveDays+=0.5;
+    } else {
+      switch(status){
+        case 'present': effectiveDays+=1; break;
+        case 'late': effectiveDays+=1; counts.late++; lateMinutes+=(rec.lateMinutes||0); break;
+        case 'half': effectiveDays+=0.5; counts.half++; break;
+        case 'leavePaid': effectiveDays+=1; counts.leavePaid++; break;
+        case 'leaveUnpaid': counts.leaveUnpaid++; break;
+        case 'absent': counts.absent++; break;
+      }
+    }
+    cursor.setDate(cursor.getDate()+1);
+  }
+
+  const basicPay = round2(emp.dailyRate*effectiveDays);
+  const hourlyRate = emp.dailyRate/8;
+  const otIncentive = (emp.otIncentive==null || emp.otIncentive==='') ? 25 : Number(emp.otIncentive);
+  const overtimePay = round2(otHours*hourlyRate*(1+otIncentive/100));
+  const lateDeduction = round2(lateMinutes*(hourlyRate/60));
+  const grossPay = round2(basicPay+overtimePay-lateDeduction);
+
+  // Monthly-equivalent base for statutory contributions, using the standard DOLE
+  // daily-rate divisor (261 days/yr for a 5-day week, 313 if Saturdays are worked).
+  const divisor = (state.settings.workSaturday ? 313 : 261) / 12;
+  const monthlyEquivSalary = emp.dailyRate*divisor;
+  const sssMonthly = sssEmployeeShare(monthlyEquivSalary);
+  const philMonthly = philhealthEmployeeShare(monthlyEquivSalary);
+  const pagMonthly = pagibigEmployeeShare(monthlyEquivSalary);
+  const sss = round2(sssMonthly/periodsPerMonth);
+  const philhealth = round2(philMonthly/periodsPerMonth);
+  const pagibig = round2(pagMonthly/periodsPerMonth);
+
+  const periodTaxable = Math.max(0, grossPay - sss - philhealth - pagibig);
+  const monthlyTax = withholdingTax(periodTaxable*periodsPerMonth);
+  const tax = round2(monthlyTax/periodsPerMonth);
+
+  const totalDeductions = round2(sss+philhealth+pagibig+tax);
+  const netPay = round2(grossPay-totalDeductions);
+
+  return { effectiveDays, otHours, hourlyRate, otIncentive, basicPay, overtimePay, lateMinutes, lateDeduction, grossPay, sss, philhealth, pagibig, tax, totalDeductions, netPay, counts };
+}
+
+/* ===================== ACTIONS ===================== */
+function setTab(t){ state.tab=t; render(); }
+
+function openEmpForm(emp){
+  state.empDraftOpen = true;
+  state.editingId = emp ? emp.id : null;
+  state.empDraft = emp ? {...emp} : { name:'', position:'', dailyRate:'', otIncentive:25, dateHired:'', active:true };
+  render();
+  setTimeout(()=>{ document.getElementById('empNameInput')?.focus(); }, 30);
+}
+function closeEmpForm(){ state.empDraftOpen=false; state.editingId=null; state.empDraft=null; render(); }
+function updateDraft(field, value){ state.empDraft[field]=value; }
+function saveEmployee(){
+  const d = state.empDraft;
+  if(!d.name || !d.name.trim()){ showToast('Name is required'); return; }
+  const dailyRate = parseFloat(d.dailyRate);
+  if(!dailyRate || dailyRate<=0){ showToast('Enter a valid daily rate'); return; }
+  let otIncentive = parseFloat(d.otIncentive);
+  if(isNaN(otIncentive) || otIncentive<0) otIncentive = 25;
+  if(state.editingId){
+    const idx = state.employees.findIndex(e=>e.id===state.editingId);
+    state.employees[idx] = {...d, dailyRate, otIncentive, id:state.editingId};
+    showToast('Record updated');
+  }else{
+    state.employees.push({...d, dailyRate, otIncentive, id:uid('emp')});
+    showToast('Employee recorded');
+  }
+  saveEmployees();
+  closeEmpForm();
+}
+function deleteEmployee(id){
+  if(!confirm('Remove this employee and their attendance history? This cannot be undone.')) return;
+  state.employees = state.employees.filter(e=>e.id!==id);
+  delete state.attendance[id];
+  saveEmployees(); saveAttendance();
+  if(state.attEmployeeId===id) state.attEmployeeId=null;
+  showToast('Employee removed');
+  render();
+}
+function toggleActive(id){
+  const e = state.employees.find(x=>x.id===id);
+  e.active = !e.active;
+  saveEmployees(); render();
+}
+
+function selectAttEmployee(id){ state.attEmployeeId=id; render(); }
+
+function openDayEditor(empId, dateStr, weekend){
+  if(!empId) return;
+  const rec = dayRecord(empId, dateStr);
+  state.dayEditor = { empId, dateStr, weekend };
+  state.dayDraft = { status: rec.status || (weekend?'rest':'present'), ot: rec.ot || 0, lateMinutes: rec.lateMinutes || 0, note: rec.note || '' };
+  render();
+}
+function closeDayEditor(){ state.dayEditor=null; state.dayDraft=null; render(); }
+function pickStatus(s){ state.dayDraft.status = s; render(); }
+function updateOtDraft(value){ state.dayDraft.ot = Math.max(0, parseFloat(value)||0); }
+function updateLateMinutesDraft(value){ state.dayDraft.lateMinutes = Math.max(0, Math.round(parseFloat(value)||0)); }
+function updateNoteDraft(value){ state.dayDraft.note = value.slice(0,280); }
+function saveDayEditor(){
+  const { empId, dateStr, weekend } = state.dayEditor;
+  if(!state.attendance[empId]) state.attendance[empId]={};
+  const defStatus = weekend ? 'rest' : 'present';
+  const rec = {};
+  if(state.dayDraft.status !== defStatus) rec.status = state.dayDraft.status;
+  if(state.dayDraft.ot && state.dayDraft.ot>0) rec.ot = state.dayDraft.ot;
+  if(state.dayDraft.status==='late' && state.dayDraft.lateMinutes>0) rec.lateMinutes = state.dayDraft.lateMinutes;
+  if(state.dayDraft.note && state.dayDraft.note.trim()) rec.note = state.dayDraft.note.trim();
+  if(Object.keys(rec).length===0) delete state.attendance[empId][dateStr];
+  else state.attendance[empId][dateStr] = rec;
+  saveAttendance();
+  closeDayEditor();
+}
+function clearDayRecord(){
+  const { empId, dateStr } = state.dayEditor;
+  if(state.attendance[empId]) delete state.attendance[empId][dateStr];
+  saveAttendance();
+  closeDayEditor();
+}
+function clearMonthOverrides(empId){
+  const {y,m} = ymParts(state.attMonth);
+  const dim = daysInMonth(y,m);
+  if(!state.attendance[empId]) state.attendance[empId]={};
+  for(let d=1; d<=dim; d++){
+    const dateObj = new Date(y,m-1,d);
+    if(!isWeekendDayDate(dateObj)) delete state.attendance[empId][isoDate(dateObj)];
+  }
+  saveAttendance();
+  showToast("Cleared this month's entries");
+  render();
+}
+
+function openPayslip(empId){ state.payslipFor = empId; render(); }
+function closePayslip(){ state.payslipFor=null; render(); }
+function printPayslip(){ window.print(); }
+
+function openSettings(){ state.settingsOpen=true; render(); }
+function closeSettings(){ state.settingsOpen=false; render(); }
+function updateSettingField(field, value){
+  state.settings[field]=value;
+  if(field==='paySchedule') state.periodStart = initPeriodStart();
+  saveSettings();
+  render();
+}
+async function clearAllData(){
+  if(!confirm('This deletes every employee, attendance record, and setting. Continue?')) return;
+  state.employees=[]; state.attendance={};
+  state.settings={companyName:'My Business', workSaturday:false, paySchedule:'monthly'};
+  await Promise.all([
+    storageSet(STORAGE_KEYS.employees, JSON.stringify([])),
+    storageSet(STORAGE_KEYS.attendance, JSON.stringify({})),
+    storageSet(STORAGE_KEYS.settings, JSON.stringify(state.settings)),
+  ]);
+  state.periodStart = initPeriodStart();
+  state.settingsOpen=false;
+  showToast('Ledger cleared');
+  render();
+}
+
+/* ===================== RENDER ===================== */
+function render(){
+  const app = document.getElementById('app');
+  if(state.loading){
+    app.innerHTML = `<div class="loading-screen"><div class="spin"></div><div>Opening the ledger…</div></div>`;
+    return;
+  }
+  app.innerHTML = `
+    <div class="shell">
+      ${renderHeader()}
+      ${renderTabs()}
+      <main class="panel">
+        ${ state.tab==='dashboard' ? renderDashboard() :
+           state.tab==='employees' ? renderEmployees() :
+           state.tab==='attendance' ? renderAttendance() :
+           renderPayroll() }
+      </main>
+    </div>
+    ${state.empDraftOpen ? renderEmpModal() : ''}
+    ${state.dayEditor ? renderDayModal() : ''}
+    ${state.payslipFor ? renderPayslipModal() : ''}
+    ${state.settingsOpen ? renderSettingsModal() : ''}
+    ${state.iosHintOpen ? renderIosHintModal() : ''}
+    ${state.toastMsg ? `<div class="toast">${escapeHtml(state.toastMsg)}</div>` : ''}
+  `;
+  attachListeners();
+}
+
+function renderHeader(){
+  const showInstall = !!state.deferredPrompt && !isStandalone();
+  const showIosHint = !showInstall && isIOS() && !isStandalone();
+  return `
+  <header class="ledger-header">
+    <div class="header-top">
+      <div class="brand">
+        <span class="mark">Talaan · Sahod at Pagdalo</span>
+        <h1>Talaan</h1>
+        <div class="sub">Attendance &amp; Payroll Ledger</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        ${showInstall ? `<button class="icon-btn" data-act="install-app">⬇ Install app</button>` : ''}
+        ${showIosHint ? `<button class="icon-btn" data-act="ios-hint">⬇ Install app</button>` : ''}
+        <button class="icon-btn" data-act="open-settings">⚙ Settings</button>
+      </div>
+    </div>
+    <div class="company-line">
+      <label for="companyInput">Business name</label>
+      <input id="companyInput" type="text" value="${escapeHtml(state.settings.companyName)}" data-act="company-name" placeholder="Your business name">
+    </div>
+  </header>`;
+}
+
+function renderTabs(){
+  const tabs = [['dashboard','Dashboard'],['employees','Employees'],['attendance','Attendance'],['payroll','Payroll']];
+  return `<nav class="tabs">
+    ${tabs.map(([k,label])=>`<button class="tab-btn ${state.tab===k?'active':''}" data-act="tab" data-tab="${k}">${label}</button>`).join('')}
+  </nav>`;
+}
+
+function activeEmployees(){ return state.employees.filter(e=>e.active!==false); }
+
+function navControl(label, kind){
+  return `<div class="month-nav">
+    <button class="btn btn-ghost btn-sm" data-act="nav" data-kind="${kind}" data-delta="-1">‹</button>
+    <div class="mlabel">${label}</div>
+    <button class="btn btn-ghost btn-sm" data-act="nav" data-kind="${kind}" data-delta="1">›</button>
+  </div>`;
+}
+function scheduleLabel(){
+  const s = state.settings.paySchedule;
+  return s==='weekly' ? 'Weekly' : s==='biweekly' ? 'Biweekly' : 'Monthly';
+}
+
+function renderDashboard(){
+  const emps = activeEmployees();
+  if(emps.length===0){
+    return emptyState('📒','Your ledger is empty','Add your first employee to start tracking attendance and payroll.');
+  }
+  const { start, end } = periodRange();
+  let totalGross=0, totalDeduct=0, totalNet=0, totalOT=0, totalLateMin=0;
+  const agg = { late:0, half:0, leavePaid:0, leaveUnpaid:0, absent:0, holiday:0 };
+  emps.forEach(e=>{
+    const p = computePayrollForPeriod(e, start, end);
+    totalGross += p.grossPay; totalDeduct += p.totalDeductions; totalNet += p.netPay; totalOT += p.otHours; totalLateMin += p.lateMinutes;
+    Object.keys(agg).forEach(k=> agg[k]+=p.counts[k]);
+  });
+  const maxBar = Math.max(1, ...Object.values(agg));
+  const barColors = {late:'var(--brass)', half:'var(--sage)', leavePaid:'var(--slate-blue)', leaveUnpaid:'var(--mauve)', absent:'var(--stamp-red)', holiday:'var(--ink-deep)'};
+  const barLabels = {late:'Late', half:'Half day', leavePaid:'Paid leave', leaveUnpaid:'Unpaid leave', absent:'Absent', holiday:'Holiday'};
+
+  return `
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:6px;">
+    <div>
+      <h2 class="section-title">Dashboard</h2>
+      <p class="section-hint">${scheduleLabel()} pay period · ${periodLabel()}</p>
+    </div>
+    ${navControl(periodLabel(),'period')}
+  </div>
+
+  <div class="stat-grid">
+    <div class="stat-card"><div class="num">${emps.length}</div><div class="lbl">Active employees</div></div>
+    <div class="stat-card"><div class="num">${peso(totalGross)}</div><div class="lbl">Gross payroll</div></div>
+    <div class="stat-card"><div class="num">${peso(totalDeduct)}</div><div class="lbl">Statutory deductions</div></div>
+    <div class="stat-card"><div class="num">${peso(totalNet)}</div><div class="lbl">Net payroll</div></div>
+    <div class="stat-card"><div class="num">${totalOT}h</div><div class="lbl">Overtime logged</div></div>
+    <div class="stat-card"><div class="num">${totalLateMin}m</div><div class="lbl">Tardiness logged</div></div>
+  </div>
+
+  <h2 class="section-title" style="font-size:16px;margin-top:8px;">Attendance breakdown</h2>
+  <p class="section-hint">Marked exceptions across all active employees this period</p>
+  <div class="bar-chart">
+    ${Object.keys(agg).map(k=>`
+      <div class="bar-row">
+        <div class="bname">${barLabels[k]}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${(agg[k]/maxBar*100)}%;background:${barColors[k]};"></div></div>
+        <div class="bcount">${agg[k]}</div>
+      </div>
+    `).join('')}
+  </div>
+
+  <div class="disclaimer">Figures use 2026 PH statutory rates (SSS 15% on Monthly Salary Credit, PhilHealth 5% with a ₱10,000–₱100,000 base, Pag-IBIG 2% capped at ₱200, and the TRAIN law withholding table), applied to a monthly-equivalent of each daily rate and prorated across this ${scheduleLabel().toLowerCase()} period. Verify against official SSS / PhilHealth / Pag-IBIG / BIR issuances before remitting — this ledger is a planning aid, not a filing.</div>
+  `;
+}
+
+function emptyState(glyph, title, body){
+  return `<div class="empty-state">
+    <div class="glyph">${glyph}</div>
+    <h3>${title}</h3>
+    <p>${body}</p>
+    <button class="btn btn-primary" data-act="tab" data-tab="employees">Go to Employees</button>
+  </div>`;
+}
+
+function renderEmployees(){
+  return `
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+    <div>
+      <h2 class="section-title">Employees</h2>
+      <p class="section-hint">Roster used for attendance &amp; payroll</p>
+    </div>
+    <button class="btn btn-primary" data-act="new-employee">+ Add employee</button>
+  </div>
+  ${state.employees.length===0 ? `
+    <div class="empty-state">
+      <div class="glyph">🗂</div>
+      <h3>No employees yet</h3>
+      <p>Add a name, position, and daily rate to begin.</p>
+    </div>
+  ` : `
+  <table class="ledger-table">
+    <thead><tr><th>Name</th><th>Position</th><th class="num">Daily rate</th><th class="num">OT incentive</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      ${state.employees.map(e=>`
+        <tr class="${e.active===false?'inactive':''}">
+          <td>${escapeHtml(e.name)}</td>
+          <td>${escapeHtml(e.position||'—')}</td>
+          <td class="num">${peso(e.dailyRate)}</td>
+          <td class="num">+${e.otIncentive==null?25:e.otIncentive}%</td>
+          <td><span class="pill ${e.active===false?'inactive':'active'}">${e.active===false?'Inactive':'Active'}</span></td>
+          <td><div class="row-actions">
+            <button class="link-btn" data-act="edit-employee" data-id="${e.id}">Edit</button>
+            <button class="link-btn" data-act="toggle-active" data-id="${e.id}">${e.active===false?'Activate':'Deactivate'}</button>
+            <button class="link-btn danger" data-act="delete-employee" data-id="${e.id}">Remove</button>
+          </div></td>
+        </tr>
+      `).join('')}
+    </tbody>
+  </table>
+  `}
+  `;
+}
+
+function renderAttendance(){
+  if(state.employees.length===0){
+    return emptyState('🗓','No one to track yet','Add an employee first, then mark their daily attendance here.');
+  }
+  if(!state.attEmployeeId || !state.employees.find(e=>e.id===state.attEmployeeId)){
+    state.attEmployeeId = state.employees[0].id;
+  }
+  const emp = state.employees.find(e=>e.id===state.attEmployeeId);
+  const {y,m} = ymParts(state.attMonth);
+  const dim = daysInMonth(y,m);
+  const firstDow = new Date(y,m-1,1).getDay();
+  const dows = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+  let cells = '';
+  for(let i=0;i<firstDow;i++) cells += `<div class="cal-cell blank"></div>`;
+  for(let d=1; d<=dim; d++){
+    const dateObj = new Date(y,m-1,d);
+    const dateStr = isoDate(dateObj);
+    const weekend = isWeekendDayDate(dateObj);
+    const rec = dayRecord(emp.id, dateStr);
+    const status = rec.status || (weekend ? 'rest' : 'present');
+    const ot = rec.ot || 0;
+    const lateMin = (status==='late') ? (rec.lateMinutes || 0) : 0;
+    const note = rec.note || '';
+    const meta = STATUS_META[status];
+    const stClass = status==='present' && weekend ? 'st-present weekend' : (status==='rest' ? 'rest' : (status!=='present' ? 'st-'+status : ''));
+    cells += `<div class="cal-cell ${stClass}" data-act="open-day" data-date="${dateStr}" data-weekend="${weekend?1:0}" ${note?`title="${escapeHtml(note)}"`:''}>
+      ${note ? `<div class="note-dot"></div>` : ''}
+      <div class="dnum">${d}</div>
+      ${meta.code ? `<div class="code">${meta.code}</div>` : ''}
+      ${ot>0 ? `<div class="ot-badge">+${ot}h</div>` : ''}
+      ${lateMin>0 ? `<div class="late-badge">-${lateMin}m</div>` : ''}
+    </div>`;
+  }
+
+  return `
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+    <div>
+      <h2 class="section-title">Attendance</h2>
+      <p class="section-hint">Tap a day to set its status and log overtime hours</p>
+    </div>
+    ${navControl(monthLabel(state.attMonth),'att')}
+  </div>
+
+  <div class="emp-picker">
+    ${state.employees.map(e=>`<button class="emp-chip ${e.id===state.attEmployeeId?'active':''}" data-act="select-att-emp" data-id="${e.id}">${escapeHtml(e.name)}</button>`).join('')}
+  </div>
+
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+    <div class="legend">
+      <span><i style="background:var(--paper-light);border:1px solid var(--paper-line);"></i>Present</span>
+      <span><i style="background:#F3E6CC;border:1px solid var(--brass);"></i>Late</span>
+      <span><i style="background:#E6EFE6;border:1px solid var(--sage);"></i>Half day</span>
+      <span><i style="background:#E1EAEF;border:1px solid var(--slate-blue);"></i>Paid leave</span>
+      <span><i style="background:#EAE5EF;border:1px solid var(--mauve);"></i>Unpaid leave</span>
+      <span><i style="background:#F3DEDE;border:1px solid var(--stamp-red);"></i>Absent</span>
+      <span><i style="background:#DCEADD;border:1px solid var(--ink-deep);"></i>Holiday</span>
+    </div>
+    <button class="btn btn-ghost btn-sm" data-act="clear-month" data-id="${emp.id}">Clear this month's entries</button>
+  </div>
+
+  <div class="cal-grid">
+    ${dows.map(d=>`<div class="cal-dow">${d}</div>`).join('')}
+    ${cells}
+  </div>
+  <p class="section-hint" style="margin-top:14px;">Weekend cells default to rest day (hatched) and don't count toward pay unless set to "present" or "holiday". A small "+Xh" badge means overtime was logged; a red "-Xm" badge means late minutes were logged and deducted; a small dot in the corner means there's a note — hover or tap the day to read it.</p>
+  `;
+}
+
+function renderPayroll(){
+  const emps = activeEmployees();
+  if(emps.length===0){
+    return emptyState('🧾','No payroll to run yet','Add an active employee to compute their pay.');
+  }
+  const { start, end } = periodRange();
+  let sumGross=0, sumDeduct=0, sumNet=0;
+  const rows = emps.map(e=>{
+    const p = computePayrollForPeriod(e, start, end);
+    sumGross+=p.grossPay; sumDeduct+=p.totalDeductions; sumNet+=p.netPay;
+    return `<tr>
+      <td>${escapeHtml(e.name)}<div class="sub-line">${p.effectiveDays} day(s)${p.otHours>0 ? ` · +${p.otHours}h OT` : ''}${p.lateMinutes>0 ? ` · -${p.lateMinutes}m late` : ''}</div></td>
+      <td class="num">${peso(p.grossPay)}</td>
+      <td class="num">${peso(p.totalDeductions)}</td>
+      <td class="num net-figure">${peso(p.netPay)}</td>
+      <td><button class="link-btn" data-act="open-payslip" data-id="${e.id}">View payslip</button></td>
+    </tr>`;
+  }).join('');
+
+  return `
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+    <div>
+      <h2 class="section-title">Payroll</h2>
+      <p class="section-hint">${scheduleLabel()} run · computed from attendance × daily rate, plus overtime</p>
+    </div>
+    ${navControl(periodLabel(),'period')}
+  </div>
+  <table class="ledger-table">
+    <thead><tr><th>Name</th><th class="num">Gross</th><th class="num">Deductions</th><th class="num">Net pay</th><th></th></tr></thead>
+    <tbody>
+      ${rows}
+      <tr style="border-top:3px double var(--ink-deep);font-weight:700;">
+        <td>Totals</td>
+        <td class="num">${peso(sumGross)}</td>
+        <td class="num">${peso(sumDeduct)}</td>
+        <td class="num net-figure">${peso(sumNet)}</td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="disclaimer">Net pay = (daily rate × days paid) + overtime pay − late deduction, minus employee-side SSS, PhilHealth, Pag-IBIG, and withholding tax. Overtime pay = OT hours × hourly rate (daily rate ÷ 8) × (1 + OT incentive %). Late deduction = minutes late × (hourly rate ÷ 60). Statutory contributions use a monthly-equivalent of the daily rate (daily rate × 261÷12, or 313÷12 if Saturdays are worked) and are split evenly across this period's cutoffs. Employer-side contributions aren't shown. Treat this as a working estimate.</div>
+  `;
+}
+
+function renderEmpModal(){
+  const d = state.empDraft;
+  return `
+  <div class="modal-backdrop" data-act="backdrop-emp">
+    <div class="modal-box" data-stop="1">
+      <button class="modal-close" data-act="close-emp">×</button>
+      <h2 class="section-title">${state.editingId?'Edit employee':'Add employee'}</h2>
+      <p class="section-hint">Used to compute attendance-based pay, overtime, and statutory deductions</p>
+      <div class="field-grid">
+        <div class="field"><label>Full name</label><input id="empNameInput" type="text" value="${escapeHtml(d.name)}" data-act="draft" data-field="name"></div>
+        <div class="field"><label>Position</label><input type="text" value="${escapeHtml(d.position||'')}" data-act="draft" data-field="position"></div>
+        <div class="field"><label>Daily rate (₱)</label><input type="number" min="0" step="0.01" value="${d.dailyRate}" data-act="draft" data-field="dailyRate"></div>
+        <div class="field"><label>OT incentive (%)</label><input type="number" min="0" step="1" value="${d.otIncentive}" data-act="draft" data-field="otIncentive"></div>
+        <div class="field"><label>Date hired</label><input type="date" value="${d.dateHired||''}" data-act="draft" data-field="dateHired"></div>
+      </div>
+      <p class="field-hint">OT incentive is the premium added on top of the hourly rate for overtime worked — 25% is standard for an ordinary working day; some businesses use 30% for rest-day or special-day overtime.</p>
+      <div class="form-actions">
+        <button class="btn btn-primary" data-act="save-employee">${state.editingId?'Update record':'Add to roster'}</button>
+        <button class="btn btn-ghost" data-act="close-emp">Cancel</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderDayModal(){
+  const { empId, dateStr, weekend } = state.dayEditor;
+  const emp = state.employees.find(e=>e.id===empId);
+  if(!emp) return '';
+  const dateObj = parseISO(dateStr);
+  const niceDate = dateObj.toLocaleDateString('en-US',{weekday:'long', month:'long', day:'numeric', year:'numeric'});
+  const list = weekend ? WEEKEND_STATUSES : WEEKDAY_STATUSES;
+  const isLate = state.dayDraft.status==='late';
+  return `
+  <div class="modal-backdrop" data-act="backdrop-day">
+    <div class="modal-box" data-stop="1" style="max-width:420px;">
+      <button class="modal-close" data-act="close-day">×</button>
+      <h2 class="section-title" style="font-size:17px;">${escapeHtml(emp.name)}</h2>
+      <p class="section-hint">${niceDate}${weekend?' · Rest day by default':''}</p>
+      <div class="status-chip-row">
+        ${list.map(s=>`<button class="status-chip ${state.dayDraft.status===s?'active':''}" data-act="pick-status" data-status="${s}">${STATUS_META[s].label}</button>`).join('')}
+      </div>
+      ${isLate ? `
+      <div class="field" style="margin-top:16px;">
+        <label>Minutes late</label>
+        <input type="number" min="0" step="1" value="${state.dayDraft.lateMinutes}" data-act="late-input">
+        <div class="field-hint">Deducted at the per-minute rate: daily rate ÷ 8 hrs ÷ 60.</div>
+      </div>
+      ` : ''}
+      <div class="field" style="margin-top:16px;">
+        <label>Overtime hours</label>
+        <input type="number" min="0" step="0.5" value="${state.dayDraft.ot}" data-act="ot-input">
+      </div>
+      <div class="field" style="margin-top:16px;">
+        <label>Notes</label>
+        <textarea rows="2" maxlength="280" placeholder="e.g. client visit, doctor's appointment, makeup for..." data-act="note-input">${escapeHtml(state.dayDraft.note)}</textarea>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" data-act="save-day">Save</button>
+        <button class="btn btn-ghost" data-act="clear-day">Reset day</button>
+        <button class="btn btn-ghost" data-act="close-day">Cancel</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderPayslipModal(){
+  const emp = state.employees.find(e=>e.id===state.payslipFor);
+  if(!emp) return '';
+  const { start, end } = periodRange();
+  const p = computePayrollForPeriod(emp, start, end);
+  return `
+  <div class="modal-backdrop" data-act="backdrop-payslip">
+    <div class="modal-box" data-stop="1" id="printArea">
+      <button class="modal-close" data-act="close-payslip">×</button>
+      <div class="stub">
+        <div class="stub-head">
+          <div class="co">${escapeHtml(state.settings.companyName||'My Business')}</div>
+          <div class="per">Payslip · ${periodLabel()} (${scheduleLabel()})</div>
+        </div>
+        <div class="stub-name">${escapeHtml(emp.name)}</div>
+        <div class="stub-role">${escapeHtml(emp.position||'—')}</div>
+
+        <div class="stub-section-title">Attendance</div>
+        <div class="ledger-row"><span class="label">Days paid</span><span class="value">${p.effectiveDays}</span></div>
+        <div class="ledger-row"><span class="label">Daily rate</span><span class="value">${peso(emp.dailyRate)}</span></div>
+        <div class="ledger-row"><span class="label">Overtime hours</span><span class="value">${p.otHours}h @ +${p.otIncentive}%</span></div>
+        <div class="ledger-row"><span class="label">Minutes late</span><span class="value">${p.lateMinutes}m</span></div>
+
+        <div class="stub-section-title">Earnings</div>
+        <div class="ledger-row"><span class="label">Basic pay</span><span class="value">${peso(p.basicPay)}</span></div>
+        <div class="ledger-row"><span class="label">Overtime pay</span><span class="value addl">${peso(p.overtimePay)}</span></div>
+        <div class="ledger-row"><span class="label">Late deduction</span><span class="value deduct">${peso(p.lateDeduction)}</span></div>
+        <div class="ledger-row total"><span class="label">Gross pay</span><span class="value">${peso(p.grossPay)}</span></div>
+
+        <div class="stub-section-title">Deductions</div>
+        <div class="ledger-row"><span class="label">SSS</span><span class="value deduct">${peso(p.sss)}</span></div>
+        <div class="ledger-row"><span class="label">PhilHealth</span><span class="value deduct">${peso(p.philhealth)}</span></div>
+        <div class="ledger-row"><span class="label">Pag-IBIG</span><span class="value deduct">${peso(p.pagibig)}</span></div>
+        <div class="ledger-row"><span class="label">Withholding tax</span><span class="value deduct">${peso(p.tax)}</span></div>
+        <div class="ledger-row total"><span class="label">Total deductions</span><span class="value deduct">${peso(p.totalDeductions)}</span></div>
+
+        <div class="stub-section-title">Net pay</div>
+        <div class="ledger-row total"><span class="label">Amount payable</span><span class="value">${peso(p.netPay)}</span></div>
+
+        <div class="stamp">NET PAY<br>✓ RECORDED</div>
+        <div class="stub-footnote">Estimate based on 2026 PH statutory rates, a monthly-equivalent of the daily rate, and recorded attendance/overtime. Employer-side contributions not included. Verify before remittance/filing.</div>
+      </div>
+      <div class="form-actions" style="padding:0 22px 4px;">
+        <button class="btn btn-primary" data-act="print-payslip">Print payslip</button>
+        <button class="btn btn-ghost" data-act="close-payslip">Close</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderSettingsModal(){
+  const s = state.settings;
+  return `
+  <div class="modal-backdrop" data-act="backdrop-settings">
+    <div class="modal-box" data-stop="1">
+      <button class="modal-close" data-act="close-settings">×</button>
+      <h2 class="section-title">Settings</h2>
+      <div class="field" style="margin-bottom:14px;">
+        <label>Business name</label>
+        <input type="text" value="${escapeHtml(s.companyName)}" data-act="setting-company">
+      </div>
+      <div class="field" style="margin-bottom:14px;">
+        <label>Pay schedule</label>
+        <select data-act="setting-schedule">
+          <option value="weekly" ${s.paySchedule==='weekly'?'selected':''}>Weekly</option>
+          <option value="biweekly" ${s.paySchedule==='biweekly'?'selected':''}>Biweekly</option>
+          <option value="monthly" ${s.paySchedule==='monthly'?'selected':''}>Monthly</option>
+        </select>
+      </div>
+      <div class="field" style="margin-bottom:18px;">
+        <label style="display:flex;align-items:center;gap:8px;text-transform:none;font-size:13.5px;color:var(--text);">
+          <input type="checkbox" style="width:auto;" ${s.workSaturday?'checked':''} data-act="setting-saturday">
+          Treat Saturdays as working days
+        </label>
+      </div>
+      <div class="form-actions" style="margin-top:6px;">
+        <button class="btn btn-danger" data-act="clear-data">Clear all data</button>
+      </div>
+      <div class="disclaimer" style="margin-top:18px;">Data is stored privately to your account and only visible to you.</div>
+    </div>
+  </div>`;
+}
+
+function renderIosHintModal(){
+  return `
+  <div class="modal-backdrop" data-act="backdrop-ios-hint">
+    <div class="modal-box" data-stop="1" style="max-width:380px;">
+      <button class="modal-close" data-act="close-ios-hint">×</button>
+      <h2 class="section-title">Install on iOS</h2>
+      <p class="section-hint">Add Talaan to your Home Screen so it opens full-screen, like a regular app.</p>
+      <div class="ledger-row"><span class="label">1. Tap the Share icon</span><span class="value">⬆️</span></div>
+      <div class="ledger-row"><span class="label">2. Scroll down, tap</span><span class="value">Add to Home Screen</span></div>
+      <div class="ledger-row total"><span class="label">3. Tap</span><span class="value">Add</span></div>
+      <div class="form-actions" style="margin-top:16px;">
+        <button class="btn btn-primary" data-act="close-ios-hint">Got it</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ===================== EVENT WIRING ===================== */
+function attachListeners(){
+  document.querySelectorAll('[data-act]').forEach(el=>{
+    const act = el.dataset.act;
+    if(act==='tab') el.onclick = ()=> setTab(el.dataset.tab);
+    else if(act==='nav') el.onclick = ()=>{
+      const delta = parseInt(el.dataset.delta);
+      if(el.dataset.kind==='att') changeAttMonth(delta); else changePeriod(delta);
+    };
+    else if(act==='open-settings') el.onclick = openSettings;
+    else if(act==='close-settings') el.onclick = closeSettings;
+    else if(act==='backdrop-settings') el.onclick = (e)=>{ if(e.target===el) closeSettings(); };
+    else if(act==='setting-company') el.onchange = ()=> updateSettingField('companyName', el.value);
+    else if(act==='setting-saturday') el.onchange = ()=> updateSettingField('workSaturday', el.checked);
+    else if(act==='setting-schedule') el.onchange = ()=> updateSettingField('paySchedule', el.value);
+    else if(act==='clear-data') el.onclick = clearAllData;
+    else if(act==='company-name') el.onchange = ()=> updateSettingField('companyName', el.value);
+    else if(act==='new-employee') el.onclick = ()=> openEmpForm(null);
+    else if(act==='edit-employee') el.onclick = ()=> openEmpForm(state.employees.find(x=>x.id===el.dataset.id));
+    else if(act==='delete-employee') el.onclick = ()=> deleteEmployee(el.dataset.id);
+    else if(act==='toggle-active') el.onclick = ()=> toggleActive(el.dataset.id);
+    else if(act==='close-emp') el.onclick = closeEmpForm;
+    else if(act==='backdrop-emp') el.onclick = (e)=>{ if(e.target===el) closeEmpForm(); };
+    else if(act==='draft') el.oninput = ()=> updateDraft(el.dataset.field, el.value);
+    else if(act==='save-employee') el.onclick = saveEmployee;
+    else if(act==='select-att-emp') el.onclick = ()=> selectAttEmployee(el.dataset.id);
+    else if(act==='open-day') el.onclick = ()=> openDayEditor(state.attEmployeeId, el.dataset.date, el.dataset.weekend==='1');
+    else if(act==='clear-month') el.onclick = ()=> clearMonthOverrides(el.dataset.id);
+    else if(act==='pick-status') el.onclick = ()=> pickStatus(el.dataset.status);
+    else if(act==='ot-input') el.oninput = ()=> updateOtDraft(el.value);
+    else if(act==='late-input') el.oninput = ()=> updateLateMinutesDraft(el.value);
+    else if(act==='note-input') el.oninput = ()=> updateNoteDraft(el.value);
+    else if(act==='save-day') el.onclick = saveDayEditor;
+    else if(act==='clear-day') el.onclick = clearDayRecord;
+    else if(act==='close-day') el.onclick = closeDayEditor;
+    else if(act==='backdrop-day') el.onclick = (e)=>{ if(e.target===el) closeDayEditor(); };
+    else if(act==='open-payslip') el.onclick = ()=> openPayslip(el.dataset.id);
+    else if(act==='close-payslip') el.onclick = closePayslip;
+    else if(act==='backdrop-payslip') el.onclick = (e)=>{ if(e.target===el) closePayslip(); };
+    else if(act==='print-payslip') el.onclick = printPayslip;
+    else if(act==='install-app') el.onclick = installApp;
+    else if(act==='ios-hint') el.onclick = openIosHint;
+    else if(act==='close-ios-hint') el.onclick = closeIosHint;
+    else if(act==='backdrop-ios-hint') el.onclick = (e)=>{ if(e.target===el) closeIosHint(); };
+  });
+}
+
+/* ===================== INSTALL (PWA) ===================== */
+function isIOS(){ return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1); }
+function isStandalone(){ return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone===true; }
+function installApp(){
+  if(!state.deferredPrompt) return;
+  state.deferredPrompt.prompt();
+  state.deferredPrompt.userChoice.finally(()=>{ state.deferredPrompt=null; render(); });
+}
+function openIosHint(){ state.iosHintOpen=true; render(); }
+function closeIosHint(){ state.iosHintOpen=false; render(); }
+
+window.addEventListener('beforeinstallprompt', (e)=>{
+  e.preventDefault();
+  state.deferredPrompt = e;
+  render();
+});
+window.addEventListener('appinstalled', ()=>{
+  state.deferredPrompt = null;
+  showToast('Talaan installed');
+  render();
+});
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{ /* not hosted, or unsupported — ignore */ });
+  });
+}
+
+/* ===================== INIT ===================== */
+loadAll();
+</script>
+</body>
+</html>
